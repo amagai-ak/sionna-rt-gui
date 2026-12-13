@@ -1066,7 +1066,13 @@ class SionnaRtGui:
         ):
             is_transmitter = imgui_io.MouseClicked[0] or has_k
 
-            origin = ps.get_camera_view_matrix()[:3, 3]
+            # Camera position in world coordinates. Note:
+            # get_camera_view_matrix() returns the view matrix
+            # (world -> camera), whose translation is not the camera
+            # position.
+            origin = np.asarray(
+                ps.get_view_camera_parameters().get_position(), dtype=float
+            )
             rd_position = ps.screen_coords_to_world_position(imgui_io.MousePos)
 
             if np.all(np.isfinite(rd_position)):
@@ -1074,7 +1080,7 @@ class SionnaRtGui:
                 if normal is None:
                     normal = np.array([0, 0, 1])
                 # Make sure that normal is oriented towards the camera
-                if np.dot(normal, rd_position - origin) < 0:
+                if np.dot(normal, origin - rd_position) < 0:
                     normal = -normal
                 rd_position += 1.5 * normal
 
