@@ -152,6 +152,13 @@ class RadioMapConfig:
     display_radius_min: float = 1.0
     vmin: float = -150
     vmax: float = -50
+    # Width of the discrete color bins [dB], starting at vmin.
+    # Set to 0 (or a negative value) for a continuous color gradient.
+    color_step_db: float = 5.0
+    # Draw contour lines where the value crosses a multiple of
+    # contour_step_db (relative to vmin).
+    show_contours: bool = True
+    contour_step_db: float = 10.0
     show_colorbar: bool = True
     # When updating the radio map, upload new values directly from the device.
     # This is only supported when using a CUDA variant.

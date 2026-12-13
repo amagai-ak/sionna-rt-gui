@@ -197,6 +197,9 @@ def add_radio_map_to_polyscope(
             vmax=cfg.vmax,
             premultiply_alpha=use_alpha,
             rm_cmap=cfg.color_map,
+            color_step_db=cfg.color_step_db,
+            show_contours=cfg.show_contours,
+            contour_step_db=cfg.contour_step_db,
         )
 
         if not has_buffer or not direct_update_from_device:

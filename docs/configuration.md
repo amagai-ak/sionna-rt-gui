@@ -19,7 +19,7 @@
   YAML に書き出せる（`config_path` を除く）。
 
 項目数は、トップレベル14項目＋`tx_array`/`rx_array` 各7項目＋
-`rendering` 13項目＋`radio_map` 24項目＋`paths` 25項目で、計90項目
+`rendering` 13項目＋`radio_map` 27項目＋`paths` 25項目で、計93項目
 （内部用の `config_path` を除く）。
 
 ---
@@ -111,6 +111,9 @@ Tx側・Rx側で同じ項目を持つ平面アレーの設定。
 | `display_radius_min` | float / `1.0` | Tx/Rxマーカー球の最小表示半径 [m]（config_modで追加） |
 | `vmin` | float / `-150` | カラースケール下限 [dB] |
 | `vmax` | float / `-50` | カラースケール上限 [dB] |
+| `color_step_db` | float / `5.0` | 階段状表示の色ビンの幅 [dB]。ビンは `vmin` から刻まれる。`0` 以下で従来の連続グラデーション。カラーバーも同じビンで表示される |
+| `show_contours` | bool / `true` | 等高線を表示するか |
+| `contour_step_db` | float / `10.0` | 等高線の間隔 [dB]。`vmin` からこの間隔のレベルを横切る場所に白い線が描かれる |
 | `show_colorbar` | bool / `true` | カラーバー表示 |
 | `use_direct_update_from_device` | bool / `true` | GPUから直接テクスチャを更新するか（CUDA環境のみ有効） |
 
@@ -176,7 +179,10 @@ radio_map:
   cell_size: [0.5, 0.5]
   color_map: "plasma"
   vmin: -120
-  vmax: -40
+  vmax: -50
+  color_step_db: 5.0
+  show_contours: true
+  contour_step_db: 10.0
   display_radius_min: 0.3
 
 paths:

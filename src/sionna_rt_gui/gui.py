@@ -23,6 +23,7 @@ from .config import (
     RadioMapConfig,
     PathsConfig,
     GuiMode,
+    RadiomapMetric,
     RenderingMode,
     RENDERING_MODE_NAMES,
     NVIDIA_GREEN,
@@ -608,10 +609,15 @@ class SionnaRtGui:
 
     def update_radio_map_colorbar(self):
         # Draw the colorbar to an array.
+        unit = (
+            "dBm" if self.cfg.radio_map.metric == RadiomapMetric.RSS else "dB"
+        )
         self.rm_colorbar = radio_map_colorbar_to_image(
             self.cfg.radio_map.color_map,
             self.cfg.radio_map.vmin,
             self.cfg.radio_map.vmax,
+            color_step_db=self.cfg.radio_map.color_step_db,
+            unit=unit,
         )
         # Note: we upload the colorbar to a texture, even if it's not shown right now.
         ps.add_color_alpha_image_quantity(
@@ -1219,7 +1225,39 @@ class SionnaRtGui:
                     self.cfg.radio_map.vmin, self.cfg.radio_map.vmax
                 )
 
-                needs_visual_update = changed_cmap or changed_vmin or changed_vmax
+                changed_color_step, self.cfg.radio_map.color_step_db = (
+                    psim.SliderFloat(
+                        "Color step (dB, 0=continuous)",
+                        self.cfg.radio_map.color_step_db,
+                        v_min=0,
+                        v_max=20,
+                        format="%.1f",
+                    )
+                )
+                changed_contours, self.cfg.radio_map.show_contours = (
+                    psim.Checkbox(
+                        "Show contours", self.cfg.radio_map.show_contours
+                    )
+                )
+                psim.SameLine()
+                changed_contour_step, self.cfg.radio_map.contour_step_db = (
+                    psim.SliderFloat(
+                        "Contour step (dB)",
+                        self.cfg.radio_map.contour_step_db,
+                        v_min=1,
+                        v_max=50,
+                        format="%.1f",
+                    )
+                )
+
+                needs_visual_update = (
+                    changed_cmap
+                    or changed_vmin
+                    or changed_vmax
+                    or changed_color_step
+                    or changed_contours
+                    or changed_contour_step
+                )
 
             if self.cfg.radio_map.auto_update and needs_update:
                 self.set_radio_map(self.compute_radio_map(), show=False)
