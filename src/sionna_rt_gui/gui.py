@@ -703,11 +703,10 @@ class SionnaRtGui:
         )
         direction = direction / np.linalg.norm(direction)
 
-        # Intersect the ray with the radio map plane. Note: the matrix
-        # from DrJit is transposed relative to the column-vector
-        # convention (cf. `vertices @ to_world.T` in sionna_utils.py),
-        # so transpose it before using it as a 4x4 transform.
-        to_world = self.radio_map.to_world.matrix.numpy().squeeze().T
+        # Intersect the ray with the radio map plane. The matrix is a
+        # plain column-vector transform (cf. `vertices @ to_world.T`
+        # in sionna_utils.py, which applies it to row vectors).
+        to_world = self.radio_map.to_world.matrix.numpy().squeeze()
         plane_point = to_world[:3, 3]
         plane_normal = to_world[:3, 2]
         plane_normal = plane_normal / np.linalg.norm(plane_normal)
