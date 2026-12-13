@@ -114,7 +114,7 @@ Tx側・Rx側で同じ項目を持つ平面アレーの設定。
 | `color_step_db` | float / `5.0` | 階段状表示の色ビンの幅 [dB]。ビンは `vmin` から刻まれる。`0` 以下で従来の連続グラデーション。カラーバーも同じビンで表示される |
 | `show_contours` | bool / `true` | 等高線を表示するか |
 | `contour_step_db` | float / `10.0` | 等高線の間隔 [dB]。`vmin` からこの間隔のレベルを横切る場所に白い線が描かれる |
-| `show_probe` | bool / `true` | マウスを重ねた場所のラジオマップ値をツールチップ表示するか（値・ビン範囲・最強のTx・座標）。建物に遮られた場所では表示されない。透視投影時のみ |
+| `show_probe` | bool / `true` | マウスを重ねた場所のラジオマップ値をツールチップ表示するか（値・ビン範囲・最強のTx・座標）。建物に遮られた場所では表示されない（Slice plane有効時は遮蔽判定をしない）。透視投影時のみ |
 | `show_colorbar` | bool / `true` | カラーバー表示 |
 | `use_direct_update_from_device` | bool / `true` | GPUから直接テクスチャを更新するか（CUDA環境のみ有効） |
 
