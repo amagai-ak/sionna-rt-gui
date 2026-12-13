@@ -23,6 +23,7 @@ from .config import (
     RadioMapConfig,
     PathsConfig,
     GuiMode,
+    RadiomapMetric,
     RenderingMode,
     RENDERING_MODE_NAMES,
     NVIDIA_GREEN,
@@ -32,7 +33,11 @@ from .rendering import (
     set_envmap_rotation,
     add_or_update_ray_traced_image_quantity,
 )
-from .rm_utils import radio_map_colorbar_to_image
+from .rm_utils import (
+    bin_range,
+    probe_cell_from_local,
+    radio_map_colorbar_to_image,
+)
 from .ps_utils import (
     set_custom_imgui_style,
     set_polyscope_device_interop_funcs,
@@ -608,10 +613,15 @@ class SionnaRtGui:
 
     def update_radio_map_colorbar(self):
         # Draw the colorbar to an array.
+        unit = (
+            "dBm" if self.cfg.radio_map.metric == RadiomapMetric.RSS else "dB"
+        )
         self.rm_colorbar = radio_map_colorbar_to_image(
             self.cfg.radio_map.color_map,
             self.cfg.radio_map.vmin,
             self.cfg.radio_map.vmax,
+            color_step_db=self.cfg.radio_map.color_step_db,
+            unit=unit,
         )
         # Note: we upload the colorbar to a texture, even if it's not shown right now.
         ps.add_color_alpha_image_quantity(
@@ -625,6 +635,173 @@ class SionnaRtGui:
         self.rm_colorbar_texture_id = ps.get_quantity_buffer(
             "rm_colorbar", "colors"
         ).get_texture_native_id()
+
+    def draw_radio_map_probe(self):
+        """
+        Tooltip with the exact radio map value under the mouse cursor.
+
+        The mouse ray is intersected with the radio map plane
+        analytically, so this also works in ray-traced rendering mode.
+        If scene geometry occludes the plane at the cursor, no probe is
+        shown. Only perspective projection is supported.
+        """
+        cfg = self.cfg.radio_map
+        if not cfg.show_probe:
+            self.probe_status = "probe: disabled"
+            return
+        if self.radio_map is None:
+            self.probe_status = "probe: no radio map"
+            return
+        if not isinstance(self.radio_map, rt.PlanarRadioMap):
+            self.probe_status = (
+                f"probe: not planar ({type(self.radio_map).__name__})"
+            )
+            return
+        if not self.has_visible_radio_map()[0]:
+            self.probe_status = "probe: radio map hidden"
+            return
+        # Note: the returned enum does not compare equal to
+        # ps.ProjectionMode.perspective even in perspective mode, so
+        # compare by name instead.
+        projection_mode = ps.get_view_projection_mode()
+        mode_name = getattr(projection_mode, "name", str(projection_mode))
+        if not str(mode_name).lower().endswith("perspective"):
+            self.probe_status = f"probe: projection is {projection_mode}"
+            return
+
+        imgui_io = psim.GetIO()
+        mouse_x, mouse_y = imgui_io.MousePos
+        window_width, window_height = ps.get_window_size()
+        if imgui_io.WantCaptureMouse:
+            self.probe_status = "probe: mouse over GUI"
+            return
+        if not (0 <= mouse_x < window_width and 0 <= mouse_y < window_height):
+            self.probe_status = (
+                f"probe: mouse outside window "
+                f"({mouse_x:.0f}, {mouse_y:.0f}) / "
+                f"({window_width}, {window_height})"
+            )
+            return
+
+        # Mouse ray in world coordinates. Note: get_camera_view_matrix()
+        # returns the view matrix (world -> camera), so use the camera
+        # parameters for the position and basis vectors instead.
+        camera_params = ps.get_view_camera_parameters()
+        origin = np.asarray(camera_params.get_position(), dtype=float)
+        right = np.asarray(camera_params.get_right_dir(), dtype=float)
+        up = np.asarray(camera_params.get_up_dir(), dtype=float)
+        forward = np.asarray(camera_params.get_look_dir(), dtype=float)
+        fov_y_rad = np.radians(camera_params.get_fov_vertical_deg())
+        tan_half_fov_y = np.tan(0.5 * fov_y_rad)
+        aspect = window_width / max(window_height, 1)
+        ndc_x = 2.0 * mouse_x / window_width - 1.0
+        ndc_y = 1.0 - 2.0 * mouse_y / window_height
+        direction = (
+            forward
+            + right * (ndc_x * tan_half_fov_y * aspect)
+            + up * (ndc_y * tan_half_fov_y)
+        )
+        direction = direction / np.linalg.norm(direction)
+
+        # Intersect the ray with the radio map plane. Note: the matrix
+        # from DrJit is transposed relative to the column-vector
+        # convention (cf. `vertices @ to_world.T` in sionna_utils.py),
+        # so transpose it before using it as a 4x4 transform.
+        to_world = self.radio_map.to_world.matrix.numpy().squeeze().T
+        plane_point = to_world[:3, 3]
+        plane_normal = to_world[:3, 2]
+        plane_normal = plane_normal / np.linalg.norm(plane_normal)
+        denom = np.dot(direction, plane_normal)
+        if abs(denom) < 1e-9:
+            self.probe_status = "probe: ray parallel to plane"
+            return
+        distance = np.dot(plane_point - origin, plane_normal) / denom
+        if distance <= 0:
+            self.probe_status = f"probe: plane behind camera ({distance:.1f} m)"
+            return
+        hit = origin + distance * direction
+        local = np.linalg.inv(to_world) @ np.append(hit, 1.0)
+        shape = self.radio_map.path_gain.shape[1:]
+        cell = probe_cell_from_local(local[0], local[1], shape)
+        if cell is None:
+            self.probe_status = (
+                f"probe: outside plane "
+                f"(local {local[0]:.2f}, {local[1]:.2f})"
+            )
+            return
+        row, col = cell
+
+        # Hide the probe where scene geometry occludes the plane.
+        si = self.scene.mi_scene.ray_intersect(mi.Ray3f(origin, direction))
+        if si.is_valid().numpy().item():
+            occluder_distance = float(si.t.numpy().item())
+            if occluder_distance < distance - max(1e-3, 1e-3 * distance):
+                self.probe_status = (
+                    f"probe: occluded "
+                    f"({occluder_distance:.1f} m < {distance:.1f} m)"
+                )
+                return
+
+        # Value of the selected metric in this cell, strongest source
+        # first (matching the displayed texture, which takes the max
+        # over sources).
+        if cfg.metric == RadiomapMetric.PATH_GAIN:
+            values = self.radio_map.path_gain
+            metric_name, unit = "Path gain", "dB"
+        elif cfg.metric == RadiomapMetric.RSS:
+            values = self.radio_map.rss
+            metric_name, unit = "RSS", "dBm"
+        elif cfg.metric == RadiomapMetric.SINR:
+            values = self.radio_map.sinr
+            metric_name, unit = "SINR", "dB"
+        else:
+            return
+        cell_values = np.asarray(values[:, row, col].numpy()).ravel()
+        valid = np.isfinite(cell_values) & (cell_values > 0)
+        if not np.any(valid):
+            lines = [f"{metric_name}: no data"]
+        else:
+            best = int(np.argmax(np.where(valid, cell_values, -np.inf)))
+            value_db = 10.0 * np.log10(cell_values[best])
+            lines = [f"{metric_name}: {value_db:.1f} {unit}"]
+            value_bin = bin_range(
+                value_db, cfg.vmin, cfg.vmax, cfg.color_step_db
+            )
+            if value_bin is not None:
+                lines.append(
+                    f"bin: {value_bin[0]:.0f} to {value_bin[1]:.0f} {unit}"
+                )
+            transmitter_names = list(self.scene._transmitters.keys())
+            if len(transmitter_names) == len(cell_values):
+                lines.append(f"tx: {transmitter_names[best]}")
+        lines.append(
+            f"pos: x={hit[0]:.1f} m, y={hit[1]:.1f} m, z={hit[2]:.1f} m"
+        )
+        self.probe_status = f"probe: {lines[0]}"
+
+        # Marker at the cursor, then the tooltip next to it.
+        draw_list = psim.GetForegroundDrawList()
+        white = 0xFFFFFFFF
+        radius = 8.0 * self.ui_scale
+        draw_list.AddCircle(
+            (mouse_x, mouse_y), radius, white, 0, 1.5 * self.ui_scale
+        )
+        draw_list.AddLine(
+            (mouse_x - radius, mouse_y),
+            (mouse_x + radius, mouse_y),
+            white,
+            1.0 * self.ui_scale,
+        )
+        draw_list.AddLine(
+            (mouse_x, mouse_y - radius),
+            (mouse_x, mouse_y + radius),
+            white,
+            1.0 * self.ui_scale,
+        )
+        if psim.BeginTooltip():
+            for line in lines:
+                psim.Text(line)
+            psim.EndTooltip()
 
     def compute_radio_map(self) -> rt.RadioMap | None:
         if not self.scene._transmitters:
@@ -1020,6 +1197,9 @@ class SionnaRtGui:
     def gui(self):
         # TODO: change GUI accent color to a non-default color.
 
+        # --- Radio map probe tooltip (also in hidden GUI mode)
+        self.draw_radio_map_probe()
+
         if self.cfg.gui_mode == GuiMode.HIDDEN:
             return
 
@@ -1219,7 +1399,44 @@ class SionnaRtGui:
                     self.cfg.radio_map.vmin, self.cfg.radio_map.vmax
                 )
 
-                needs_visual_update = changed_cmap or changed_vmin or changed_vmax
+                changed_color_step, self.cfg.radio_map.color_step_db = (
+                    psim.SliderFloat(
+                        "Color step (dB, 0=continuous)",
+                        self.cfg.radio_map.color_step_db,
+                        v_min=0,
+                        v_max=20,
+                        format="%.1f",
+                    )
+                )
+                changed_contours, self.cfg.radio_map.show_contours = (
+                    psim.Checkbox(
+                        "Show contours", self.cfg.radio_map.show_contours
+                    )
+                )
+                psim.SameLine()
+                changed_contour_step, self.cfg.radio_map.contour_step_db = (
+                    psim.SliderFloat(
+                        "Contour step (dB)",
+                        self.cfg.radio_map.contour_step_db,
+                        v_min=1,
+                        v_max=50,
+                        format="%.1f",
+                    )
+                )
+                _, self.cfg.radio_map.show_probe = psim.Checkbox(
+                    "Show probe (hover value)", self.cfg.radio_map.show_probe
+                )
+                if self.cfg.radio_map.show_probe:
+                    psim.Text(getattr(self, "probe_status", "probe: -"))
+
+                needs_visual_update = (
+                    changed_cmap
+                    or changed_vmin
+                    or changed_vmax
+                    or changed_color_step
+                    or changed_contours
+                    or changed_contour_step
+                )
 
             if self.cfg.radio_map.auto_update and needs_update:
                 self.set_radio_map(self.compute_radio_map(), show=False)
