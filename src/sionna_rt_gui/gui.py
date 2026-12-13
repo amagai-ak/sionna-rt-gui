@@ -732,8 +732,22 @@ class SionnaRtGui:
         row, col = cell
 
         # Hide the probe where scene geometry occludes the plane.
-        si = self.scene.mi_scene.ray_intersect(mi.Ray3f(origin, direction))
-        if si.is_valid().numpy().item():
+        # Skip this check while the slice plane is active: slicing is
+        # a display-only clip in Polyscope, so the Mitsuba scene still
+        # contains the clipped-away geometry (e.g. the roof and walls
+        # of a building whose interior is being viewed) and would
+        # occlude the whole interior.
+        slice_active = (
+            self.slice_plane is not None and self.slice_plane.get_active()
+        )
+        si = (
+            None
+            if slice_active
+            else self.scene.mi_scene.ray_intersect(
+                mi.Ray3f(origin, direction)
+            )
+        )
+        if si is not None and si.is_valid().numpy().item():
             occluder_distance = float(si.t.numpy().item())
             if occluder_distance < distance - max(1e-3, 1e-3 * distance):
                 self.probe_status = (
