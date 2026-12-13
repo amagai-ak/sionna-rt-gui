@@ -69,8 +69,11 @@ Command-line options
 ### Configuration files
 
 All available options and their defaults are defined in [`src/sionna_rt_gui/config.py`](src/sionna_rt_gui/config.py).
+See [`docs/configuration.md`](docs/configuration.md) for a full list of the
+YAML configuration options, their defaults, and notes on options that are
+overridden at startup or currently unused.
 
-Almost all parameters can be set using YAML configuration files, see e.g. [`configs/sionna_rt_gui/example.yaml`](configs/sionna_rt_gui/example.yaml). Pass a config file with the `--config` argument:
+Almost all parameters can be set using YAML configuration files, see e.g. [`example.yaml`](src/sionna_rt_gui/data/configs/sionna_rt_gui/example.yaml). Pass a config file with the `--config` argument:
 
 ```bash
 sionna-rt-gui --config path/to/config.yaml
