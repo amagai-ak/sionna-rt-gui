@@ -664,15 +664,15 @@ class SionnaRtGui:
         if not (0 <= mouse_x < window_width and 0 <= mouse_y < window_height):
             return
 
-        # Mouse ray in world coordinates.
-        camera_to_world = ps.get_camera_view_matrix()
-        origin = camera_to_world[:3, 3]
-        right = camera_to_world[:3, 0]
-        up = camera_to_world[:3, 1]
-        forward = -camera_to_world[:3, 2]
-        fov_y_rad = np.radians(
-            ps.get_view_camera_parameters().get_fov_vertical_deg()
-        )
+        # Mouse ray in world coordinates. Note: get_camera_view_matrix()
+        # returns the view matrix (world -> camera), so use the camera
+        # parameters for the position and basis vectors instead.
+        camera_params = ps.get_view_camera_parameters()
+        origin = np.asarray(camera_params.get_position(), dtype=float)
+        right = np.asarray(camera_params.get_right_dir(), dtype=float)
+        up = np.asarray(camera_params.get_up_dir(), dtype=float)
+        forward = np.asarray(camera_params.get_look_dir(), dtype=float)
+        fov_y_rad = np.radians(camera_params.get_fov_vertical_deg())
         tan_half_fov_y = np.tan(0.5 * fov_y_rad)
         aspect = window_width / max(window_height, 1)
         ndc_x = 2.0 * mouse_x / window_width - 1.0
