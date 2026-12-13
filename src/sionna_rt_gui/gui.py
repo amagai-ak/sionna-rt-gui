@@ -1066,13 +1066,7 @@ class SionnaRtGui:
         ):
             is_transmitter = imgui_io.MouseClicked[0] or has_k
 
-            # Camera position in world coordinates. Note:
-            # get_camera_view_matrix() returns the view matrix
-            # (world -> camera), whose translation is not the camera
-            # position.
-            origin = np.asarray(
-                ps.get_view_camera_parameters().get_position(), dtype=float
-            )
+            origin = ps.get_camera_view_matrix()[:3, 3]
             rd_position = ps.screen_coords_to_world_position(imgui_io.MousePos)
 
             if np.all(np.isfinite(rd_position)):
