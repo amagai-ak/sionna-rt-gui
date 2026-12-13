@@ -657,11 +657,17 @@ class SionnaRtGui:
             return
 
         imgui_io = psim.GetIO()
-        if imgui_io.WantCaptureMouse:
-            return
         mouse_x, mouse_y = imgui_io.MousePos
         window_width, window_height = ps.get_window_size()
+        if imgui_io.WantCaptureMouse:
+            self.probe_status = "probe: mouse over GUI"
+            return
         if not (0 <= mouse_x < window_width and 0 <= mouse_y < window_height):
+            self.probe_status = (
+                f"probe: mouse outside window "
+                f"({mouse_x:.0f}, {mouse_y:.0f}) / "
+                f"({window_width}, {window_height})"
+            )
             return
 
         # Mouse ray in world coordinates. Note: get_camera_view_matrix()
@@ -684,8 +690,11 @@ class SionnaRtGui:
         )
         direction = direction / np.linalg.norm(direction)
 
-        # Intersect the ray with the radio map plane.
-        to_world = self.radio_map.to_world.matrix.numpy().squeeze()
+        # Intersect the ray with the radio map plane. Note: the matrix
+        # from DrJit is transposed relative to the column-vector
+        # convention (cf. `vertices @ to_world.T` in sionna_utils.py),
+        # so transpose it before using it as a 4x4 transform.
+        to_world = self.radio_map.to_world.matrix.numpy().squeeze().T
         plane_point = to_world[:3, 3]
         plane_normal = to_world[:3, 2]
         plane_normal = plane_normal / np.linalg.norm(plane_normal)
@@ -700,6 +709,10 @@ class SionnaRtGui:
         shape = self.radio_map.path_gain.shape[1:]
         cell = probe_cell_from_local(local[0], local[1], shape)
         if cell is None:
+            self.probe_status = (
+                f"probe: outside plane "
+                f"(local {local[0]:.2f}, {local[1]:.2f})"
+            )
             return
         row, col = cell
 
@@ -708,6 +721,10 @@ class SionnaRtGui:
         if si.is_valid().numpy().item():
             occluder_distance = float(si.t.numpy().item())
             if occluder_distance < distance - max(1e-3, 1e-3 * distance):
+                self.probe_status = (
+                    f"probe: occluded "
+                    f"({occluder_distance:.1f} m < {distance:.1f} m)"
+                )
                 return
 
         # Value of the selected metric in this cell, strongest source
@@ -745,6 +762,7 @@ class SionnaRtGui:
         lines.append(
             f"pos: x={hit[0]:.1f} m, y={hit[1]:.1f} m, z={hit[2]:.1f} m"
         )
+        self.probe_status = f"probe: {lines[0]}"
 
         # Marker at the cursor, then the tooltip next to it.
         draw_list = psim.GetForegroundDrawList()
@@ -1393,6 +1411,8 @@ class SionnaRtGui:
                 _, self.cfg.radio_map.show_probe = psim.Checkbox(
                     "Show probe (hover value)", self.cfg.radio_map.show_probe
                 )
+                if self.cfg.radio_map.show_probe:
+                    psim.Text(getattr(self, "probe_status", "probe: -"))
 
                 needs_visual_update = (
                     changed_cmap
