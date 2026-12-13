@@ -660,10 +660,13 @@ class SionnaRtGui:
         if not self.has_visible_radio_map()[0]:
             self.probe_status = "probe: radio map hidden"
             return
-        if ps.get_view_projection_mode() != ps.ProjectionMode.perspective:
-            self.probe_status = (
-                f"probe: projection is {ps.get_view_projection_mode()}"
-            )
+        # Note: the returned enum does not compare equal to
+        # ps.ProjectionMode.perspective even in perspective mode, so
+        # compare by name instead.
+        projection_mode = ps.get_view_projection_mode()
+        mode_name = getattr(projection_mode, "name", str(projection_mode))
+        if not str(mode_name).lower().endswith("perspective"):
+            self.probe_status = f"probe: projection is {projection_mode}"
             return
 
         imgui_io = psim.GetIO()
