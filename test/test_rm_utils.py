@@ -9,6 +9,8 @@ import pytest
 
 from sionna_rt_gui.rm_utils import (
     bin_boundaries,
+    bin_range,
+    probe_cell_from_local,
     radio_map_texture,
     radio_map_colorbar_to_image,
 )
@@ -84,6 +86,27 @@ def test_radio_map_texture_contours():
     np.testing.assert_allclose(texture[0, 1], 1.0)
     np.testing.assert_allclose(texture[1, 0], 1.0)
     assert not np.allclose(texture[1, 1], 1.0)
+
+
+def test_probe_cell_from_local():
+    shape = (10, 20)  # (rows, cols)
+    assert probe_cell_from_local(-1.0, -1.0, shape) == (0, 0)
+    assert probe_cell_from_local(1.0, 1.0, shape) == (9, 19)
+    assert probe_cell_from_local(0.0, 0.0, shape) == (5, 10)
+    assert probe_cell_from_local(-0.5, 0.5, shape) == (7, 5)
+    assert probe_cell_from_local(1.1, 0.0, shape) is None
+    assert probe_cell_from_local(0.0, -1.1, shape) is None
+
+
+def test_bin_range():
+    assert bin_range(-85.3, -120, -50, 5.0) == (-90.0, -85.0)
+    assert bin_range(-120, -120, -50, 5.0) == (-120.0, -115.0)
+    # Partial last bin ends at vmax.
+    assert bin_range(-51, -120, -50, 5.0) == (-55.0, -50.0)
+    assert bin_range(-49, -120, -50, 5.0) is None
+    assert bin_range(-121, -120, -50, 5.0) is None
+    assert bin_range(-85.3, -120, -50, 0) is None
+    assert bin_range(-85.3, -120, -50, None) is None
 
 
 def test_discrete_colorbar_image():

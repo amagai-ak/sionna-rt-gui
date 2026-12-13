@@ -159,6 +159,8 @@ class RadioMapConfig:
     # contour_step_db (relative to vmin).
     show_contours: bool = True
     contour_step_db: float = 10.0
+    # Show a tooltip with the exact value under the mouse cursor.
+    show_probe: bool = True
     show_colorbar: bool = True
     # When updating the radio map, upload new values directly from the device.
     # This is only supported when using a CUDA variant.

@@ -71,6 +71,38 @@ def bin_boundaries(vmin: float, vmax: float, step: float | None) -> np.ndarray |
     return boundaries
 
 
+def probe_cell_from_local(
+    local_x: float, local_y: float, shape: tuple[int, int]
+) -> tuple[int, int] | None:
+    """
+    Cell (row, col) of a planar radio map for a point in plane-local
+    coordinates, where the plane spans [-1, 1] x [-1, 1] and row 0 is
+    at local_y = -1. Returns None for points outside the plane.
+    """
+    height, width = shape
+    if height <= 0 or width <= 0:
+        return None
+    if not (-1.0 <= local_x <= 1.0 and -1.0 <= local_y <= 1.0):
+        return None
+    col = min(int((local_x + 1.0) * 0.5 * width), width - 1)
+    row = min(int((local_y + 1.0) * 0.5 * height), height - 1)
+    return row, col
+
+
+def bin_range(
+    value: float, vmin: float, vmax: float, step: float | None
+) -> tuple[float, float] | None:
+    """
+    Range [low, high] of the discrete color bin containing `value`,
+    where bins of width `step` start at `vmin`. Returns None if bins
+    are disabled or the value is outside [vmin, vmax].
+    """
+    if step is None or step <= 0 or not (vmin <= value < vmax):
+        return None
+    low = vmin + np.floor((value - vmin) / step) * step
+    return float(low), float(min(low + step, vmax))
+
+
 def _quantize_to_bin_center(
     values: mi.TensorXf, vmin: float, vmax: float, step: float
 ) -> mi.TensorXf:
