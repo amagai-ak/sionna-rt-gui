@@ -646,14 +646,24 @@ class SionnaRtGui:
         shown. Only perspective projection is supported.
         """
         cfg = self.cfg.radio_map
-        if (
-            not cfg.show_probe
-            or self.radio_map is None
-            or not isinstance(self.radio_map, rt.PlanarRadioMap)
-            or not self.has_visible_radio_map()[0]
-        ):
+        if not cfg.show_probe:
+            self.probe_status = "probe: disabled"
+            return
+        if self.radio_map is None:
+            self.probe_status = "probe: no radio map"
+            return
+        if not isinstance(self.radio_map, rt.PlanarRadioMap):
+            self.probe_status = (
+                f"probe: not planar ({type(self.radio_map).__name__})"
+            )
+            return
+        if not self.has_visible_radio_map()[0]:
+            self.probe_status = "probe: radio map hidden"
             return
         if ps.get_view_projection_mode() != ps.ProjectionMode.perspective:
+            self.probe_status = (
+                f"probe: projection is {ps.get_view_projection_mode()}"
+            )
             return
 
         imgui_io = psim.GetIO()
@@ -700,9 +710,11 @@ class SionnaRtGui:
         plane_normal = plane_normal / np.linalg.norm(plane_normal)
         denom = np.dot(direction, plane_normal)
         if abs(denom) < 1e-9:
+            self.probe_status = "probe: ray parallel to plane"
             return
         distance = np.dot(plane_point - origin, plane_normal) / denom
         if distance <= 0:
+            self.probe_status = f"probe: plane behind camera ({distance:.1f} m)"
             return
         hit = origin + distance * direction
         local = np.linalg.inv(to_world) @ np.append(hit, 1.0)
