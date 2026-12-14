@@ -7,7 +7,7 @@
 
 - 設定の定義元は `src/sionna_rt_gui/config.py` の dataclass 群
   （`GuiConfig` / `AntennaArrayConfig` / `RenderingConfig` /
-  `RadioMapConfig` / `PathsConfig`）。
+  `RadioMapConfig` / `PathsConfig` / `RadioDeviceConfig`）。
 - `load_config()` が YAML を読み、OmegaConf で
   `OmegaConf.structured(GuiConfig)`（＝全項目のデフォルト）とマージする。
   したがって YAML には**変えたい項目だけ**書けばよい。
@@ -18,9 +18,10 @@
 - `scripts/run.py -w out.yaml`（`--write-config`）で、解決済みの全設定を
   YAML に書き出せる（`config_path` を除く）。
 
-項目数は、トップレベル14項目＋`tx_array`/`rx_array` 各7項目＋
-`rendering` 13項目＋`radio_map` 28項目＋`paths` 25項目で、計94項目
-（内部用の `config_path` を除く）。
+項目数は、トップレベル16項目＋`tx_array`/`rx_array` 各7項目＋
+`rendering` 13項目＋`radio_map` 28項目＋`paths` 25項目で、計96項目
+（内部用の `config_path` を除く）。`transmitters` / `receivers` の各要素は
+`name` / `position` / `orientation` / `power_dbm` の4項目を持つ。
 
 ---
 
@@ -42,6 +43,31 @@
 | `radio_material_thickness` | float \| null / `null` | 設定すると全radio materialの厚みをこの値で上書き |
 | `radio_material_scattering_coefficient` | float \| null / `null` | 設定すると全radio materialの散乱係数をこの値で上書き |
 | `scene_frequency_hz` | float / `6.0e9` | シーンの搬送波周波数 [Hz]（config_modで追加） |
+| `transmitters` | list / `[]` | 起動時に追加する送信点のリスト（下記） |
+| `receivers` | list / `[]` | 起動時に追加する受信点のリスト（下記） |
+
+`transmitters` / `receivers` の各要素（RadioDeviceConfig）:
+
+| 項目 | 型 / デフォルト | 意味・備考 |
+|---|---|---|
+| `name` | str \| null / `null` | デバイス名。`null` の場合は `tx-0`、`rx-0` のように自動採番 |
+| `position` | [float×3] / `[0.0, 0.0, 0.0]` | ワールド座標での位置 [m] |
+| `orientation` | [float×3] / `[0.0, 0.0, 0.0]` | 向き [rad]（alpha, beta, gamma） |
+| `power_dbm` | float \| null / `null` | 送信電力 [dBm]。Txのみ有効で、`null` の場合は `tx_array.txpower_dbm` を使う。Rxでは無視される |
+
+```yaml
+transmitters:
+  - position: [-34.0, 13.0, 33.0]
+  - name: tx-roof
+    position: [10.0, 20.0, 15.0]
+    power_dbm: 23.0
+receivers:
+  - position: [-19.0, -1.0, 13.0]
+```
+
+どちらか一方でも定義がある場合、`create_example_scenario` の例示デバイスは
+追加されない（カメラのホーム位置設定は行われる）。定義したデバイスは
+起動時にのみ追加され、GUIでシーンを切り替えたときには再追加されない。
 
 内部項目 `config_path` は読み込んだ設定ファイルのパスが自動で入るもので、
 YAMLに書いても上書きされる（実質指定不可）。
