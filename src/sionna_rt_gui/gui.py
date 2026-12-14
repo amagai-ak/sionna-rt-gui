@@ -709,11 +709,9 @@ class SionnaRtGui:
             self.probe_status = "probe: mouse over GUI"
             return
         if not (0 <= mouse_x < window_width and 0 <= mouse_y < window_height):
-            self.probe_status = (
-                f"probe: mouse outside window "
-                f"({mouse_x:.0f}, {mouse_y:.0f}) / "
-                f"({window_width}, {window_height})"
-            )
+            # Note: MousePos is a huge negative value when the cursor
+            # is outside the window, so don't display it.
+            self.probe_status = "probe: mouse outside window"
             return
 
         # Mouse ray in world coordinates. Note: get_camera_view_matrix()
