@@ -288,6 +288,21 @@ assert len(GUI_MODE_NAMES) == len(GuiMode)
 
 
 @dataclass(kw_only=True)
+class RadioDeviceConfig:
+    """A transmitter or receiver defined in the YAML configuration."""
+
+    # Device name. If None, a name like "tx-0" / "rx-0" is generated.
+    name: str | None = None
+    # Position [m] in world coordinates.
+    position: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    # Orientation [rad] (alpha, beta, gamma).
+    orientation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    # Transmit power [dBm]. Transmitters only; if None,
+    # tx_array.txpower_dbm is used. Ignored for receivers.
+    power_dbm: float | None = None
+
+
+@dataclass(kw_only=True)
 class GuiConfig:
     title: str = "Sionna RT"
     config_path: str
@@ -321,6 +336,11 @@ class GuiConfig:
     # Antenna arrays
     tx_array: AntennaArrayConfig = field(default_factory=AntennaArrayConfig)
     rx_array: AntennaArrayConfig = field(default_factory=AntennaArrayConfig)
+
+    # Transmitters / receivers added at startup. If either list is
+    # non-empty, the example scenario devices are not added.
+    transmitters: list[RadioDeviceConfig] = field(default_factory=list)
+    receivers: list[RadioDeviceConfig] = field(default_factory=list)
 
     # Rendering
     rendering: RenderingConfig = field(default_factory=RenderingConfig)

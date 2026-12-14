@@ -241,14 +241,44 @@ class SionnaRtGui:
         )
         self.slice_plane = plane
 
-        # --- Example scenario
+        # --- Radio devices from the configuration, or example scenario
+        has_configured_devices = bool(
+            self.cfg.transmitters or self.cfg.receivers
+        )
+        if has_configured_devices:
+            self.add_configured_radio_devices()
         if self.cfg.create_example_scenario:
             self.create_example_scenario(
-                set_camera=not was_initialized, add_radio_map=False
+                set_camera=not was_initialized,
+                add_radio_map=False,
+                add_devices=not has_configured_devices,
+            )
+
+    def add_configured_radio_devices(self):
+        """Add the transmitters / receivers defined in the YAML config."""
+        for device_cfg in self.cfg.transmitters:
+            self.add_radio_device(
+                list(device_cfg.position),
+                is_transmitter=True,
+                allow_auto_update=False,
+                name=device_cfg.name,
+                orientation=list(device_cfg.orientation),
+                power_dbm=device_cfg.power_dbm,
+            )
+        for device_cfg in self.cfg.receivers:
+            self.add_radio_device(
+                list(device_cfg.position),
+                is_transmitter=False,
+                allow_auto_update=False,
+                name=device_cfg.name,
+                orientation=list(device_cfg.orientation),
             )
 
     def create_example_scenario(
-        self, set_camera: bool = True, add_radio_map: bool = True
+        self,
+        set_camera: bool = True,
+        add_radio_map: bool = True,
+        add_devices: bool = True,
     ):
         if set_camera:
             self.home_camera_to_world = np.array(
@@ -271,27 +301,30 @@ class SionnaRtGui:
             )
             self.move_camera_home()
 
-        # Add some example transmitters
-        for pos in [
-            [-34.0, 13.0, 33.0],
-        ]:
-            self.add_radio_device(pos, is_transmitter=True, allow_auto_update=False)
+        if add_devices:
+            # Add some example transmitters
+            for pos in [
+                [-34.0, 13.0, 33.0],
+            ]:
+                self.add_radio_device(
+                    pos, is_transmitter=True, allow_auto_update=False
+                )
 
-            shifted = [pos[0] + 15, pos[1] - 14, pos[2] - 20]
-            self.add_radio_device(
-                shifted, is_transmitter=False, allow_auto_update=False
-            )
+                shifted = [pos[0] + 15, pos[1] - 14, pos[2] - 20]
+                self.add_radio_device(
+                    shifted, is_transmitter=False, allow_auto_update=False
+                )
 
-        # Example animation
-        p = self.scene.get("rx-0").position.numpy().squeeze()
-        traj = self.animation_config.trajectories["rx-0"]
-        traj.add_point(p - [0, 30, 0])
-        traj.add_point(p)
-        traj.add_point(p + [40, 0, 0])
-        traj.enabled = True
-        traj.distance = 0.0  # Start at the first point
-        self.animation_config.playing = True
-        self.animation_config.speed_multiplier = 10.0
+            # Example animation
+            p = self.scene.get("rx-0").position.numpy().squeeze()
+            traj = self.animation_config.trajectories["rx-0"]
+            traj.add_point(p - [0, 30, 0])
+            traj.add_point(p)
+            traj.add_point(p + [40, 0, 0])
+            traj.enabled = True
+            traj.distance = 0.0  # Start at the first point
+            self.animation_config.playing = True
+            self.animation_config.speed_multiplier = 10.0
 
         if add_radio_map:
             self.set_radio_map(self.compute_radio_map(), show=True)
@@ -921,6 +954,9 @@ class SionnaRtGui:
         position: list[float],
         is_transmitter: bool,
         allow_auto_update: bool = True,
+        name: str | None = None,
+        orientation: list[float] | None = None,
+        power_dbm: float | None = None,
     ) -> rt.RadioDevice:
         # TODO: controllable offset to the clicked surface (along normal?)
         existing_rd = (
@@ -928,18 +964,24 @@ class SionnaRtGui:
         )
 
         # Add actual radio device to Sionna scene
-        prefix = "tx" if is_transmitter else "rx"
-        free_index = len(existing_rd)
-        while f"{prefix}-{free_index}" in existing_rd:
-            free_index += 1
+        if name is None:
+            prefix = "tx" if is_transmitter else "rx"
+            free_index = len(existing_rd)
+            while f"{prefix}-{free_index}" in existing_rd:
+                free_index += 1
+            name = f"{prefix}-{free_index}"
 
         new_rd = (rt.Transmitter if is_transmitter else rt.Receiver)(
-            name=f"{prefix}-{free_index}",
+            name=name,
             position=position,
-            orientation=[0, 0, 0],
+            orientation=orientation if orientation is not None else [0, 0, 0],
         )
         if is_transmitter:
-            new_rd.power_dbm = self.cfg.tx_array.txpower_dbm
+            new_rd.power_dbm = (
+                power_dbm
+                if power_dbm is not None
+                else self.cfg.tx_array.txpower_dbm
+            )
         self.scene.add(new_rd)
 
         set_or_update_radio_devices_polyscope(
