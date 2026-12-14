@@ -19,7 +19,7 @@
   YAML に書き出せる（`config_path` を除く）。
 
 項目数は、トップレベル16項目＋`tx_array`/`rx_array` 各7項目＋
-`rendering` 13項目＋`radio_map` 28項目＋`paths` 25項目で、計96項目
+`rendering` 13項目＋`radio_map` 29項目＋`paths` 25項目で、計97項目
 （内部用の `config_path` を除く）。`transmitters` / `receivers` の各要素は
 `name` / `position` / `orientation` / `power_dbm` の4項目を持つ。
 
@@ -134,6 +134,7 @@ Tx側・Rx側で同じ項目を持つ平面アレーの設定。
 | `metric` | Enum / `PATH_GAIN` | 表示指標。`PATH_GAIN` / `RSS` / `SINR`（config_modで追加） |
 | `color_map` | str / `"viridis"` | matplotlibのカラーマップ名。GUIの候補は `_r` で終わる名前を除いた一覧なので、`viridis_r` のような名前を指定すると起動時にエラーになる |
 | `use_alpha` | bool / `true` | アルファ（透明度）を使うか。**注意**: 起動時に「デバイス直接更新が可能なら無効」という形で上書きされる |
+| `opacity` | float / `1.0` | ラジオマップ全体の不透明度（0.0=透明〜1.0=不透明）。GUIのOpacityスライダーでも調整可能。デバイス直接更新時も有効 |
 | `display_radius_min` | float / `1.0` | Tx/Rxマーカー球の最小表示半径 [m]（config_modで追加） |
 | `vmin` | float / `-150` | カラースケール下限 [dB] |
 | `vmax` | float / `-50` | カラースケール上限 [dB] |

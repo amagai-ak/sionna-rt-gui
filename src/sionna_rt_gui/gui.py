@@ -1489,6 +1489,13 @@ class SionnaRtGui:
                 )
                 if self.cfg.radio_map.show_probe:
                     psim.Text(getattr(self, "probe_status", "probe: -"))
+                changed_opacity, self.cfg.radio_map.opacity = psim.SliderFloat(
+                    "Opacity",
+                    self.cfg.radio_map.opacity,
+                    v_min=0.0,
+                    v_max=1.0,
+                    format="%.2f",
+                )
 
                 needs_visual_update = (
                     changed_cmap
@@ -1497,6 +1504,7 @@ class SionnaRtGui:
                     or changed_color_step
                     or changed_contours
                     or changed_contour_step
+                    or changed_opacity
                 )
 
             if self.cfg.radio_map.auto_update and needs_update:
