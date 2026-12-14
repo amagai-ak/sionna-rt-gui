@@ -148,6 +148,9 @@ class RadioMapConfig:
     # -- Display
     color_map: str = "viridis"
     use_alpha: bool = True
+    # Overall opacity of the radio map display (0 = transparent,
+    # 1 = opaque).
+    opacity: float = 1.0
     # Minimum display radius for transmitter/receiver point clouds in Polyscope.
     display_radius_min: float = 1.0
     vmin: float = -150

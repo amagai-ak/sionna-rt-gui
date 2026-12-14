@@ -171,6 +171,10 @@ def add_radio_map_to_polyscope(
         struct = get_or_add_planar_radio_map_mesh(
             name, radio_map, ps_groups, use_alpha=use_alpha
         )
+        # Overall display opacity. This is a rendering setting, so it
+        # also works when updating directly from the device (unlike
+        # the per-cell alpha quantity).
+        struct.set_transparency(min(max(cfg.opacity, 0.0), 1.0))
 
         has_buffer = True
         try:
