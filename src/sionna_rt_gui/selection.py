@@ -92,6 +92,8 @@ def rx_power_dbm(
     coherent_mw = 0.0
     incoherent_mw = 0.0
     for tx_index, power_dbm in enumerate(tx_powers_dbm):
+        # Transmitter.power_dbm may be a 1-element array.
+        power_dbm = float(np.asarray(power_dbm, dtype=float).ravel()[0])
         tx_power_mw = 10.0 ** (power_dbm / 10.0)
         # Coherent sum over tx antennas and paths, per rx antenna.
         h = np.sum(coeffs[:, tx_index], axis=(1, 2))
