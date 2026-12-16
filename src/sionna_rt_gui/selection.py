@@ -68,6 +68,50 @@ def cir_stems(
     return delays[order], power_db[order]
 
 
+def rx_power_dbm(
+    a: np.ndarray, rx_index: int, tx_powers_dbm: list[float]
+) -> tuple[float, float] | None:
+    """
+    (coherent, incoherent) received power [dBm] for one receiver.
+
+    `a` has shape [num_rx, num_rx_ant, num_tx, num_tx_ant, num_paths,
+    num_time_steps] as returned by `Paths.cir()` (first time step is
+    used). The coherent power sums the complex coefficients over tx
+    antennas and paths before squaring, i.e. it is the received power
+    at the carrier frequency including multipath interference. The
+    incoherent power sums the per-path powers instead. Powers from
+    different transmitters are added incoherently, and the result is
+    averaged over rx antennas.
+    """
+    if a.ndim != 6 or rx_index >= a.shape[0]:
+        return None
+    if len(tx_powers_dbm) != a.shape[2]:
+        return None
+    # [num_rx_ant, num_tx, num_tx_ant, num_paths]
+    coeffs = a[rx_index, :, :, :, :, 0]
+    coherent_mw = 0.0
+    incoherent_mw = 0.0
+    for tx_index, power_dbm in enumerate(tx_powers_dbm):
+        tx_power_mw = 10.0 ** (power_dbm / 10.0)
+        # Coherent sum over tx antennas and paths, per rx antenna.
+        h = np.sum(coeffs[:, tx_index], axis=(1, 2))
+        coherent_mw += tx_power_mw * float(np.mean(np.abs(h) ** 2))
+        incoherent_mw += tx_power_mw * float(
+            np.mean(np.sum(np.abs(coeffs[:, tx_index]) ** 2, axis=(1, 2)))
+        )
+    if coherent_mw <= 0 and incoherent_mw <= 0:
+        return None
+    coherent_dbm = (
+        10.0 * np.log10(coherent_mw) if coherent_mw > 0 else float("-inf")
+    )
+    incoherent_dbm = (
+        10.0 * np.log10(incoherent_mw)
+        if incoherent_mw > 0
+        else float("-inf")
+    )
+    return float(coherent_dbm), float(incoherent_dbm)
+
+
 def _cir_plot_gui(gui: "SionnaRtGui", rd: rt.Receiver):
     """CIR stem plot for the selected receiver, if paths are available."""
     if gui.paths is None:
@@ -155,6 +199,16 @@ def _cir_plot_gui(gui: "SionnaRtGui", rd: rt.Receiver):
         f"{len(delays_ns)} paths, max delay {max_delay:.0f} ns "
         f"(relative delay / relative power)"
     )
+    tx_powers_dbm = [
+        tx.power_dbm for tx in gui.scene._transmitters.values()
+    ]
+    powers = rx_power_dbm(a, receiver_names.index(rd.name), tx_powers_dbm)
+    if powers is not None:
+        coherent_dbm, incoherent_dbm = powers
+        psim.Text(
+            f"Rx power: {coherent_dbm:.1f} dBm (coherent), "
+            f"{incoherent_dbm:.1f} dBm (incoherent)"
+        )
 
 
 def selection_gui(
