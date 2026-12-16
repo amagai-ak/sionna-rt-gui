@@ -188,7 +188,9 @@ def add_radio_map_to_polyscope(
             rm_values = dr.max(radio_map.path_gain, axis=0)
         elif cfg.metric == RadioMapConfig.metric.RSS:
             dr.eval(radio_map.rss)  # Note: important to avoid kernel misses.
-            rm_values = dr.max(radio_map.rss, axis=0)
+            # rss is in watts; convert to mW so that the dB conversion
+            # in radio_map_texture yields dBm.
+            rm_values = dr.max(radio_map.rss, axis=0) * 1000.0
         elif cfg.metric == RadioMapConfig.metric.SINR:
             dr.eval(radio_map.sinr)  # Note: important to avoid kernel misses.
             rm_values = dr.max(radio_map.sinr, axis=0)
