@@ -207,10 +207,15 @@ def _cir_plot_gui(gui: "SionnaRtGui", rd: rt.Receiver):
     powers = rx_power_dbm(a, receiver_names.index(rd.name), tx_powers_dbm)
     if powers is not None:
         coherent_dbm, incoherent_dbm = powers
+        tx_powers_str = ", ".join(
+            f"{float(np.asarray(p, dtype=float).ravel()[0]):.1f}"
+            for p in tx_powers_dbm
+        )
         psim.Text(
             f"Rx power: {coherent_dbm:.1f} dBm (coherent), "
             f"{incoherent_dbm:.1f} dBm (incoherent)"
         )
+        psim.Text(f"(Tx power: {tx_powers_str} dBm)")
 
 
 def selection_gui(
