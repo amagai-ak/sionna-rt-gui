@@ -547,11 +547,21 @@ class SionnaRtGui:
             ):
                 rm_new = self.compute_radio_map()
                 if rm_new is not None:
-                    self.radio_map._pathgain_map += rm_new.path_gain
-                    self.rm_accumulated_samples += (
+                    # Weighted average over all accumulated samples.
+                    # (Adding the estimates without averaging would
+                    # inflate the map by the number of iterations.)
+                    new_samples = (
                         self.cfg.radio_map.samples_per_it
                         // len(self.scene._transmitters)
                     )
+                    total_samples = self.rm_accumulated_samples + new_samples
+                    self.radio_map._pathgain_map *= (
+                        self.rm_accumulated_samples / total_samples
+                    )
+                    self.radio_map._pathgain_map += rm_new.path_gain * (
+                        new_samples / total_samples
+                    )
+                    self.rm_accumulated_samples = total_samples
                     # Note: vmin, vmax didn't change so we don't update the colorbar.
                     add_radio_map_to_polyscope(
                         "radio_map",
@@ -631,7 +641,14 @@ class SionnaRtGui:
 
     def set_radio_map(self, radio_map: rt.RadioMap, show: bool = False):
         self.radio_map = radio_map
-        self.rm_accumulated_samples = 0
+        # The initial map already contains one iteration worth of
+        # samples; count it so refinement averages correctly.
+        self.rm_accumulated_samples = (
+            self.cfg.radio_map.samples_per_it
+            // max(1, len(self.scene._transmitters))
+            if radio_map is not None
+            else 0
+        )
         self.update_radio_map_colorbar()
 
         if show:
@@ -807,6 +824,9 @@ class SionnaRtGui:
         else:
             best = int(np.argmax(np.where(valid, cell_values, -np.inf)))
             value_db = 10.0 * np.log10(cell_values[best])
+            if cfg.metric == RadiomapMetric.RSS:
+                # rss is in watts; convert dBW to dBm.
+                value_db += 30.0
             lines = [f"{metric_name}: {value_db:.1f} {unit}"]
             value_bin = bin_range(
                 value_db, cfg.vmin, cfg.vmax, cfg.color_step_db
